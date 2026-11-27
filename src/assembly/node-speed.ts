@@ -8,6 +8,7 @@ import { Core, core } from '@/assembly/backend'
 import { configs } from '@/assembly/config'
 import { proxyGroupList, proxyMap, proxyProviederList } from '@/assembly/proxies/state'
 import { rules } from '@/assembly/rules'
+import { useStorage } from '@/composables/use-storage'
 import { activeBackend } from '@/store/setup'
 import type { Backend, ClashConnectionRawMessage, Proxy } from '@/types'
 import { computed, ref, shallowRef, watch } from 'vue'
@@ -25,7 +26,7 @@ type NodeSpeedBatch = {
   restoreFailed?: boolean
 }
 
-const results = ref<Record<string, NodeSpeedResult>>({})
+const results = useStorage<Record<string, NodeSpeedResult>>('cache/node-download-speed-results', {})
 const failures = ref<Record<string, NodeSpeedFailure>>({})
 const verifiedConfig = shallowRef<{ backend: Backend; group: Proxy }>()
 let checkRevision = 0

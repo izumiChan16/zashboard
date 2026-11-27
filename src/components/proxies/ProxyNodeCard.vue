@@ -24,25 +24,38 @@
       >
     </div>
 
-    <div class="flex h-4 w-full items-center justify-between">
+    <div class="flex h-4 w-full items-center justify-between gap-1">
       <span
         :class="`truncate text-xs tracking-tight ${active ? 'text-primary-content' : 'text-base-content/60'}`"
         @mouseenter="checkTruncation"
       >
         {{ typeDescription }}
       </span>
-      <LatencyTag
-        :class="[isSmallCard && 'h-4! w-8! rounded-md!', 'shrink-0']"
-        :name="node.name"
-        :loading="isLatencyTesting"
-        :group-name="groupName"
-        @click.stop="handlerLatencyTest"
-      />
+      <div class="flex shrink-0 items-center gap-1">
+        <span
+          v-if="downloadResult"
+          class="text-[10px] whitespace-nowrap tabular-nums"
+          :class="active ? 'text-primary-content/85' : 'text-base-content/70'"
+          :title="downloadLabel"
+          :aria-label="downloadLabel"
+          data-proxy-download-result
+        >
+          {{ downloadValue }}
+        </span>
+        <LatencyTag
+          :class="[isSmallCard && 'h-4! w-8! rounded-md!', 'shrink-0']"
+          :name="node.name"
+          :loading="isLatencyTesting"
+          :group-name="groupName"
+          @click.stop="handlerLatencyTest"
+        />
+      </div>
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
+import { getNodeSpeedResult } from '@/assembly/node-speed'
 import { smartWeightsMap } from '@/assembly/proxies'
 import { PROXY_CARD_SIZE, PROXY_SORT_TYPE } from '@/constant'
 import { checkTruncation } from '@/helper/tooltip'
@@ -59,7 +72,7 @@ import { useI18n } from 'vue-i18n'
 import LatencyTag from './LatencyTag.vue'
 import ProxyIcon from './ProxyIcon.vue'
 
-const { t } = useI18n()
+const { t, n, d } = useI18n()
 const props = defineProps<{
   name: string
   active?: boolean
@@ -67,6 +80,16 @@ const props = defineProps<{
 }>()
 
 const node = computed(() => proxyMap.value[props.name])
+const downloadResult = computed(() => getNodeSpeedResult(props.name))
+const downloadValue = computed(() =>
+  downloadResult.value ? `${n(downloadResult.value.mbps, { maximumFractionDigits: 1 })} Mbps` : '',
+)
+const downloadLabel = computed(() => {
+  const result = downloadResult.value
+  if (!result) return ''
+
+  return `${t('downloadSpeed')} ${downloadValue.value} · ${d(result.testedAt, { dateStyle: 'short', timeStyle: 'short' })}`
+})
 const isLatencyTesting = ref(false)
 const typeFormatter = (type: string) => {
   type = type.toLowerCase()
