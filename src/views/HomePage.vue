@@ -82,6 +82,7 @@
 </template>
 
 <script setup lang="ts">
+import { watchNodeSpeedAvailability } from '@/assembly/node-speed'
 import { isBackendAvailable } from '@/assembly/probe'
 import { startBackendSession } from '@/assembly/session'
 import SideBar from '@/components/sidebar/SideBar.vue'
@@ -100,6 +101,7 @@ import { ref, watch } from 'vue'
 import { RouterView, useRouter } from 'vue-router'
 
 const router = useRouter()
+watchNodeSpeedAvailability()
 const { swiperRef, pageRef, onPageBeforeLeave } = useSwipeRouter()
 const sidebarLayoutCollapsed = ref(isSidebarCollapsed.value)
 
