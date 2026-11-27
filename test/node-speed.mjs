@@ -53,6 +53,23 @@ try {
   }
   const click = (selector) =>
     page.evaluate(`document.querySelector(${JSON.stringify(selector)}).click()`)
+  const pickDropdownOption = async (trigger, choice) => {
+    await page.clickSelector(trigger)
+    const listboxId = await page.evaluate(
+      `document.querySelector(${JSON.stringify(trigger)}).getAttribute('aria-controls')`,
+    )
+    const optionsSelector = JSON.stringify(`#${listboxId} [role="option"]`)
+    const match =
+      typeof choice === 'number'
+        ? `options[${choice}]`
+        : `options.find((option) => option.textContent.trim() === ${JSON.stringify(choice)})`
+    const optionId = `(() => {
+      const options = Array.from(document.querySelectorAll(${optionsSelector}))
+      return (${match})?.id
+    })()`
+    await until(optionId, 'dropdown option is visible')
+    await page.clickSelector(`#${await page.evaluate(optionId)}`)
+  }
   const showSpeedPage = () => page.evaluate(`location.hash = '/speed-test'`)
   const readResults = () =>
     page.evaluateJson(`localStorage.getItem(${JSON.stringify(resultsKey)}) || '{}'`)
@@ -78,6 +95,20 @@ try {
   await page.reload()
   await until(`document.querySelectorAll('[data-node-speed-row]').length === 2`, 'configured page')
   assert.ok(await page.evaluate(`Boolean(document.querySelector('[data-nav-key="nodeSpeed"]'))`))
+  await until(
+    `(() => {
+      const page = document.querySelector('[data-node-speed-page]')
+      const viewportLeft = page.getBoundingClientRect().left
+      const toolbar = page.querySelector('[data-node-speed-toolbar]').getBoundingClientRect()
+      const row = page.querySelector('[data-node-speed-row]').getBoundingClientRect()
+      return row.width < page.clientWidth - 100 &&
+        Math.abs(row.left + row.right - 2 * viewportLeft - page.clientWidth) < 2 &&
+        Math.abs(toolbar.left - row.left) < 2 &&
+        Math.abs(toolbar.right - row.right) < 2
+    })()`,
+    'desktop controls and rows share a centered column',
+  )
+  console.log('✓ 桌面工具栏与节点列表居中并对齐')
   await click(singleTest)
   await until(finished, 'single test completed')
   const firstResults = await readResults()
@@ -92,11 +123,7 @@ try {
   assert.equal(mock.speedConnections.size, 0)
   console.log('✓ 单节点完成连续分段采样并恢复原选择')
 
-  await page.evaluate(`(() => {
-    const sort = document.querySelector('[data-node-speed-sort]')
-    sort.selectedIndex = 1
-    sort.dispatchEvent(new Event('change', { bubbles: true }))
-  })()`)
+  await pickDropdownOption('[data-node-speed-sort]', 1)
   await until(
     `document.querySelector('[data-node-speed-row]').dataset.nodeSpeedRow === ${JSON.stringify(mock.nodeNames[1])}`,
     'measured node sorted before untested node',
@@ -122,11 +149,7 @@ try {
   await harness.setMockControl({ wrongSpeedRoute: false })
   console.log('✓ 错误代理链不保存结果，也不关闭未确认连接')
 
-  await page.evaluate(`(() => {
-    const select = document.querySelector('[data-node-speed-group]')
-    select.value = ${JSON.stringify(mock.groupNames[0])}
-    select.dispatchEvent(new Event('change', { bubbles: true }))
-  })()`)
+  await pickDropdownOption('[data-node-speed-group]', mock.groupNames[0])
   await until(`Boolean(document.querySelector('[data-node-speed-batch]'))`, 'group selected')
   assert.equal(await page.evaluate(`document.querySelectorAll('[data-node-speed-row]').length`), 2)
 
