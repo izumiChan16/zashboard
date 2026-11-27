@@ -21,8 +21,10 @@ rules:
 
 ## 更新 fork 面板
 
-以你 fork 的 `node-download-test` Release 为发布入口，将下面的地址（替换仓库所有者）配置为 `external-ui-url`。每次把上游更新合入发布分支后，由工作流重新验证和打包。
+将下面的地址（替换仓库所有者）配置为 `external-ui-url`。fork 的工作流会为 `codex/node-download-test` 分支上每个通过检查的提交发布一个带提交号的 Release，并将它设为最新版本。
 
 ```yaml
-external-ui-url: https://github.com/YOUR-USERNAME/zashboard/releases/download/node-download-test/dist.zip
+external-ui-url: https://github.com/YOUR-USERNAME/zashboard/releases/latest/download/dist.zip
 ```
+
+同步作者时，把 `main` 快进到 `upstream/main`，再合入 `codex/node-download-test` 并推送这个分支。工作流完成后，在 Mihomo 中更新面板即可。

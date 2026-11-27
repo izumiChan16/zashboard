@@ -1,0 +1,47 @@
+name: Publish download speed dashboard
+
+on:
+  push:
+    branches: [codex/node-download-test]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: node-download-test-release
+  cancel-in-progress: true
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+
+      - name: Verify dashboard
+        env:
+          HUSKY: '0'
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm type-check
+          pnpm build
+          pnpm test:verify
+          node test/node-speed.mjs
+
+      - name: Publish verified dashboard
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          current=$(git ls-remote origin "$GITHUB_REF" | cut -f1)
+          if [[ "$current" != "$GITHUB_SHA" ]]; then exit 0; fi
+
+          tag="node-download-test-${GITHUB_SHA:0:12}"
+          if gh release view "$tag" > /dev/null 2>&1; then exit 0; fi
+
+          zip -qr dist.zip dist
+          gh release create "$tag" dist.zip --target "$GITHUB_SHA" --latest \
+            --title "Node download speed · ${GITHUB_SHA:0:12}" \
+            --notes "Built and verified from $GITHUB_SHA."
