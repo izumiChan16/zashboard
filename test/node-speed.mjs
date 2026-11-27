@@ -193,7 +193,17 @@ try {
   const mobile = await harness.openProxiesPage({
     viewport: { width: 390, height: 844, mobile: true },
   })
-  await mobile.clickSelector('.tab-bar [data-nav-key="nodeSpeed"]')
+  const mobileTab = '.tab-bar [data-nav-key="nodeSpeed"]'
+  assert.notEqual(
+    await waitFor(() =>
+      mobile.evaluate(
+        `Boolean(document.querySelector(${JSON.stringify(mobileTab)})?.getBoundingClientRect().width)`,
+      ),
+    ),
+    null,
+    'mobile speed tab is visible after checking the backend configuration',
+  )
+  await mobile.clickSelector(mobileTab)
   assert.notEqual(
     await waitFor(() =>
       mobile.evaluate(`document.querySelectorAll('[data-node-speed-row]').length === 2`),
