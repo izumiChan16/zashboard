@@ -50,6 +50,7 @@
               :key="r"
               @click="router.push({ name: r, replace: true })"
               class="tab-bar-item"
+              :data-nav-key="r"
               :aria-current="r === route.name ? 'page' : undefined"
             >
               <component

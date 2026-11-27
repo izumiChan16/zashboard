@@ -49,7 +49,7 @@ try {
   })
 
   const until = async (expression, message) => {
-    assert.ok(await waitFor(() => page.evaluate(expression)), message)
+    assert.notEqual(await waitFor(() => page.evaluate(expression)), null, message)
   }
   const click = (selector) =>
     page.evaluate(`document.querySelector(${JSON.stringify(selector)}).click()`)
@@ -57,6 +57,7 @@ try {
   const readResults = () =>
     page.evaluateJson(`localStorage.getItem(${JSON.stringify(resultsKey)}) || '{}'`)
   const finished = `document.querySelector('[data-node-speed-progress]') && !document.querySelector('[data-node-speed-cancel]')`
+  const singleTest = `[data-node-speed-row="${mock.nodeNames[1]}"] [data-node-speed-single]`
 
   await showSpeedPage()
   await until(
@@ -77,13 +78,13 @@ try {
   await page.reload()
   await until(`document.querySelectorAll('[data-node-speed-row]').length === 2`, 'configured page')
   assert.ok(await page.evaluate(`Boolean(document.querySelector('[data-nav-key="nodeSpeed"]'))`))
-  await click('[data-node-speed-single]')
+  await click(singleTest)
   await until(finished, 'single test completed')
   const firstResults = await readResults()
   assert.equal(Object.keys(firstResults).length, 1)
   const firstResult = Object.values(firstResults)[0]
   assert.ok(firstResult.mbps > 500 && firstResult.mbps < 1000, JSON.stringify(firstResult))
-  assert.deepEqual(mock.speedSelections, [mock.nodeNames[0], 'DIRECT'])
+  assert.deepEqual(mock.speedSelections, [mock.nodeNames[1], 'DIRECT'])
   assert.ok(mock.speedRequests.length > 4, 'download continues across segment boundaries')
   assert.ok(
     mock.speedRequests.reduce((total, request) => total + request.bytes, 0) <= 1_000_000_000,
@@ -91,8 +92,19 @@ try {
   assert.equal(mock.speedConnections.size, 0)
   console.log('✓ 单节点完成连续分段采样并恢复原选择')
 
+  await page.evaluate(`(() => {
+    const sort = document.querySelector('[data-node-speed-sort]')
+    sort.selectedIndex = 1
+    sort.dispatchEvent(new Event('change', { bubbles: true }))
+  })()`)
+  await until(
+    `document.querySelector('[data-node-speed-row]').dataset.nodeSpeedRow === ${JSON.stringify(mock.nodeNames[1])}`,
+    'measured node sorted before untested node',
+  )
+  console.log('✓ 按下载速度排序时未测节点排在后面')
+
   await page.evaluate(`window.mockSpeedInterval = 1`)
-  await click('[data-node-speed-single]')
+  await click(singleTest)
   await until(finished, 'capped test completed')
   assert.deepEqual(await readResults(), firstResults)
   assert.equal(mock.proxies[group].now, 'DIRECT')
@@ -101,7 +113,7 @@ try {
 
   await page.evaluate(`window.mockSpeedInterval = 200`)
   await harness.setMockControl({ wrongSpeedRoute: true })
-  await click('[data-node-speed-single]')
+  await click(singleTest)
   await until(finished, 'incorrect route rejected')
   assert.deepEqual(await readResults(), firstResults)
   assert.equal(mock.proxies[group].now, 'DIRECT')
@@ -127,7 +139,7 @@ try {
 
   from = mock.speedSelections.length
   await click('[data-node-speed-batch]')
-  assert.ok(await waitFor(() => mock.speedConnections.size > 0))
+  assert.notEqual(await waitFor(() => mock.speedConnections.size > 0), null)
   await sleep(650)
   await click('[data-node-speed-cancel]')
   await until(finished, 'group cancelled')
@@ -177,6 +189,19 @@ try {
   )
   assert.deepEqual(await readResults(), savedResults)
   console.log('✓ 测速结果按后端隔离')
+
+  const mobile = await harness.openProxiesPage({
+    viewport: { width: 390, height: 844, mobile: true },
+  })
+  await mobile.clickSelector('.tab-bar [data-nav-key="nodeSpeed"]')
+  assert.notEqual(
+    await waitFor(() =>
+      mobile.evaluate(`document.querySelectorAll('[data-node-speed-row]').length === 2`),
+    ),
+    null,
+  )
+  assert.equal(await mobile.evaluate('document.documentElement.scrollWidth <= innerWidth'), true)
+  console.log('✓ 移动端导航可以打开测速页')
 } finally {
   await harness.close()
 }

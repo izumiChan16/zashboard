@@ -32,6 +32,7 @@
               v-model="sortBySpeed"
               class="select select-sm w-auto"
               :aria-label="$t('nodeSpeedSort')"
+              data-node-speed-sort
             >
               <option :value="false">{{ $t('name') }}</option>
               <option :value="true">{{ $t('downloadSpeed') }}</option>
