@@ -127,9 +127,10 @@ export const createMockServer = async ({
   nodes = 60,
   connections = 300,
   providers: providerCount = 4,
+  nodeSpeed = false,
 } = {}) => {
   const fixture = buildFixture({ groups, nodes, connections, providers: providerCount })
-  const { proxies, providers, nodeNames, activeConnections } = fixture
+  const { proxies, providers, nodeNames, groupNames, activeConnections } = fixture
 
   /*
    * 两个可在运行时改的开关,verify 会用到:
@@ -138,6 +139,24 @@ export const createMockServer = async ({
    */
   const control = { stableLatency: false, latencyDelayMs: 0, latencyValue: 999 }
   let fetchCount = 0
+  const speedGroup = 'Zashboard-Download-Test'
+  const speedRule = { index: 0, type: 'Domain', payload: 'speed.cloudflare.com', proxy: speedGroup }
+  const speedConnections = new Map()
+  const speedSelections = []
+  const speedRequests = []
+
+  if (nodeSpeed) {
+    control.speedRuleFirst = true
+    control.wrongSpeedRoute = false
+    proxies[speedGroup] = {
+      name: speedGroup,
+      type: 'Selector',
+      hidden: true,
+      now: 'DIRECT',
+      all: ['DIRECT', ...nodeNames],
+    }
+    proxies[groupNames[0]].all = [nodeNames[0], groupNames[1]]
+  }
 
   const configs = {
     port: 7890,
@@ -183,7 +202,7 @@ export const createMockServer = async ({
     })
 
   const server = createServer(async (req, res) => {
-    const { pathname } = new URL(req.url, 'http://localhost')
+    const { pathname, searchParams } = new URL(req.url, 'http://localhost')
 
     if (req.method === 'OPTIONS') {
       res.writeHead(204, CORS)
@@ -213,7 +232,37 @@ export const createMockServer = async ({
     }
     if (pathname === '/providers/proxies') return json(res, { providers })
     if (pathname === '/providers/rules') return json(res, { providers: {} })
-    if (pathname === '/rules') return json(res, { rules: [] })
+    if (pathname === '/rules') {
+      const rules = nodeSpeed ? [speedRule] : []
+      if (nodeSpeed && !control.speedRuleFirst) {
+        rules.unshift({ index: 0, type: 'Match', payload: '', proxy: 'DIRECT' })
+      }
+      return json(res, { rules })
+    }
+
+    if (nodeSpeed && pathname === '/__mock/speed-download') {
+      const name = proxies[speedGroup].now
+      const connection = {
+        id: 'mock-speed-connection',
+        chains: [control.wrongSpeedRoute ? 'DIRECT' : name, speedGroup],
+        metadata: { host: 'speed.cloudflare.com', destinationPort: '443', sourceIP: '192.168.1.2' },
+        download: 1000,
+      }
+
+      speedConnections.set(connection.id, connection)
+      speedRequests.push({ name, bytes: Number(searchParams.get('bytes')) })
+      return json(res, {})
+    }
+
+    if (pathname === '/connections' && req.method === 'GET') {
+      return json(res, { connections: [...activeConnections, ...speedConnections.values()] })
+    }
+
+    if (pathname.startsWith('/connections/') && req.method === 'DELETE') {
+      speedConnections.delete(decodeURIComponent(pathname.slice('/connections/'.length)))
+      res.writeHead(204, CORS)
+      return res.end()
+    }
 
     // 单节点测速会更新内核里的 history,随后页面重新 GET /proxies 才能看到排序变化。
     // mock 也保留这个语义,否则只能测到请求成功,覆盖不到「测速后重排」这条真实链路。
@@ -236,12 +285,17 @@ export const createMockServer = async ({
       return setTimeout(() => json(res, { delay: control.latencyValue }), control.latencyDelayMs)
     }
 
+    if (nodeSpeed && pathname === `/proxies/${speedGroup}` && req.method === 'GET') {
+      return json(res, proxies[speedGroup])
+    }
+
     if (pathname.startsWith('/proxies/') && req.method === 'PUT') {
       const groupName = decodeURIComponent(pathname.slice('/proxies/'.length))
       const { name } = await readBody(req)
 
       if (proxies[groupName] && name) {
         proxies[groupName].now = name
+        if (groupName === speedGroup) speedSelections.push(name)
       }
 
       return json(res, {})
@@ -305,6 +359,9 @@ export const createMockServer = async ({
 
   return {
     ...fixture,
+    speedConnections,
+    speedRequests,
+    speedSelections,
     url: `http://127.0.0.1:${actualPort}`,
     port: actualPort,
     close: () =>

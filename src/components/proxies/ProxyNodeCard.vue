@@ -38,7 +38,7 @@
           :class="active ? 'text-primary-content/85' : 'text-base-content/70'"
           :title="downloadLabel"
           :aria-label="downloadLabel"
-          data-proxy-download-result
+          :data-proxy-download-result="props.name"
         >
           {{ downloadValue }}
         </span>
