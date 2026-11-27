@@ -23,6 +23,11 @@ const childrenRouter = [
     component: ProxiesPage,
   },
   {
+    path: 'speed-test',
+    name: ROUTE_NAME.nodeSpeed,
+    component: () => import('@/views/NodeSpeedPage.vue'),
+  },
+  {
     path: 'overview',
     name: ROUTE_NAME.overview,
     component: OverviewPage,

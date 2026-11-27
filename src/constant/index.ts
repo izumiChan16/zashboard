@@ -1,5 +1,6 @@
 import {
   ArrowsRightLeftIcon,
+  BoltIcon,
   Cog6ToothIcon,
   CubeTransparentIcon,
   DocumentTextIcon,
@@ -247,6 +248,7 @@ export enum TUN_STACK {
 export enum ROUTE_NAME {
   overview = 'overview',
   proxies = 'proxies',
+  nodeSpeed = 'nodeSpeed',
   connections = 'connections',
   logs = 'logs',
   rules = 'rules',
@@ -257,6 +259,7 @@ export enum ROUTE_NAME {
 export const ROUTE_ICON_MAP = {
   [ROUTE_NAME.overview]: Squares2X2Icon,
   [ROUTE_NAME.proxies]: GlobeAltIcon,
+  [ROUTE_NAME.nodeSpeed]: BoltIcon,
   [ROUTE_NAME.connections]: ArrowsRightLeftIcon,
   [ROUTE_NAME.rules]: SwatchIcon,
   [ROUTE_NAME.logs]: DocumentTextIcon,
